@@ -226,6 +226,26 @@ function createApp(photosDir) {
     })
     .all(notAllowed('GET, PUT'));
 
+      // ---------- Пошук за id (форма) ----------
+  app.route('/search')
+    .get(async (req, res) => {
+      const id = parseId(req.query.id);
+      if (id === null) {
+        return sendError(res, 400, 'ID must be a positive integer');
+      }
+      const row = await db.oneOrNone('SELECT * FROM inventory WHERE id = $1', [id]);
+      if (!row) {
+        return sendError(res, 404, 'Item not found');
+      }
+      const item = toItem(row, req);
+      // Увімкнений прапорець браузер надсилає як includePhoto=on, вимкнений не надсилає зовсім
+      if (req.query.includePhoto !== 'on') {
+        delete item.photo;
+      }
+      res.json(item);
+    })
+    .all(notAllowed('GET'));
+
     // ===== КІНЕЦЬ МАРШРУТІВ =====
 
   // Невідомий шлях -> 404
