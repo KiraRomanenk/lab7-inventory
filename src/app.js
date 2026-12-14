@@ -246,6 +246,12 @@ function createApp(photosDir) {
     })
     .all(notAllowed('GET'));
 
+   // ---------- Swagger ----------
+  const yaml = require('js-yaml');
+  const swaggerUi = require('swagger-ui-express');
+  const openapi = yaml.load(require('fs').readFileSync(path.join(__dirname, 'openapi.yaml'), 'utf8'));
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi));   
+
     // ===== КІНЕЦЬ МАРШРУТІВ =====
 
   // Невідомий шлях -> 404
