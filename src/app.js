@@ -188,6 +188,44 @@ function createApp(photosDir) {
     })
     .all(notAllowed('GET, PATCH, DELETE'));
   
+  // ---------- Фото речі ----------
+  app.route('/inventory/:id/photo')
+    .get(checkId, async (req, res) => {
+      const row = await db.oneOrNone('SELECT * FROM inventory WHERE id = $1', [req.params.id]);
+      if (!row) {
+        return sendError(res, 404, 'Item not found');
+      }
+      if (!row.photo_file) {
+        return sendError(res, 404, 'Item has no photo');
+      }
+      // sendFile сам ставить Content-Type за розширенням, тому браузер показує зображення
+      res.sendFile(path.join(absPhotosDir, row.photo_file), (error) => {
+        if (error && !res.headersSent) {
+          sendError(res, 404, 'Photo file not found');
+        }
+      });
+    })
+    .put(checkId, upload.single('photo'), async (req, res) => {
+      if (!req.file) {
+        return sendError(res, 400, 'Photo file is required (field name: photo)');
+      }
+      if (!EXTENSIONS[req.file.mimetype]) {
+        await deleteFile(req.file.filename);
+        return sendError(res, 400, 'File must be an image (jpeg, png, gif or webp)');
+      }
+
+      const row = await db.oneOrNone('SELECT * FROM inventory WHERE id = $1', [req.params.id]);
+      if (!row) {
+        await deleteFile(req.file.filename);
+        return sendError(res, 404, 'Item not found');
+      }
+
+      await db.none('UPDATE inventory SET photo_file = $1 WHERE id = $2', [req.file.filename, row.id]);
+      await deleteFile(row.photo_file); // старе фото видаляємо
+      res.status(204).end();
+    })
+    .all(notAllowed('GET, PUT'));
+
     // ===== КІНЕЦЬ МАРШРУТІВ =====
 
   // Невідомий шлях -> 404
