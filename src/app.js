@@ -136,6 +136,25 @@ function createApp(photosDir) {
     })
     .all(notAllowed('POST'));
   
+    // ---------- Список речей ----------
+  app.route('/inventory')
+    .get(async (req, res) => {
+      const rows = await db.any('SELECT * FROM inventory ORDER BY id');
+      res.json(rows.map(row => toItem(row, req)));
+    })
+    .all(notAllowed('GET'));
+
+  // ---------- Одна річ: отримати, змінити, видалити ----------
+  app.route('/inventory/:id')
+    .get(checkId, async (req, res) => {
+      const row = await db.oneOrNone('SELECT * FROM inventory WHERE id = $1', [req.params.id]);
+      if (!row) {
+        return sendError(res, 404, 'Item not found');
+      }
+      res.json(toItem(row, req));
+    })
+    .all(notAllowed('GET'));
+  
     // ===== КІНЕЦЬ МАРШРУТІВ =====
 
   // Невідомий шлях -> 404
