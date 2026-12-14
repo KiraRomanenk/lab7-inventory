@@ -30,7 +30,9 @@ function createApp(photosDir) {
   // Читаємо тіло запиту: JSON і дані форм (urlencoded)
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
-  
+
+  // ---------- допоміжні функції ----------
+
   // Однакова відповідь з помилкою для всіх операцій
   function sendError(res, status, message) {
     res.status(status).json({ error: message });
@@ -83,6 +85,17 @@ function createApp(photosDir) {
       sendError(res, 405, 'Method not allowed. Allowed: ' + allowed);
     };
   }
+
+  // ---------- Форми ----------
+  app.route('/RegisterForm.html')
+    .get((req, res) => res.sendFile(path.join(publicDir, 'RegisterForm.html')))
+    .all(notAllowed('GET'));
+
+  app.route('/SearchForm.html')
+    .get((req, res) => res.sendFile(path.join(publicDir, 'SearchForm.html')))
+    .all(notAllowed('GET'));
+
+  // ===== КІНЕЦЬ МАРШРУТІВ =====
 
   // Невідомий шлях -> 404
   app.use((req, res) => {
