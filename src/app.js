@@ -95,7 +95,48 @@ function createApp(photosDir) {
     .get((req, res) => res.sendFile(path.join(publicDir, 'SearchForm.html')))
     .all(notAllowed('GET'));
 
-  // ===== КІНЕЦЬ МАРШРУТІВ =====
+    // ---------- Реєстрація (форма) ----------
+  app.route('/register')
+    .post(upload.single('photo'), async (req, res) => {
+      const body = req.body || {};
+      let name = '';
+      if (typeof body.inventory_name === 'string') {
+        name = body.inventory_name.trim();
+      }
+      let description = '';
+      if (typeof body.description === 'string') {
+        description = body.description;
+      }
+
+      // Без назви не реєструємо (і прибираємо вже збережений файл)
+      if (name === '') {
+        if (req.file) {
+          await deleteFile(req.file.filename);
+        }
+        return sendError(res, 400, 'Name is required');
+      }
+
+      // Файл має бути зображенням
+      if (req.file && !EXTENSIONS[req.file.mimetype]) {
+        await deleteFile(req.file.filename);
+        return sendError(res, 400, 'File must be an image (jpeg, png, gif or webp)');
+      }
+
+      let photoFile = null;
+      if (req.file) {
+        photoFile = req.file.filename;
+      }
+
+      const row = await db.one(
+        'INSERT INTO inventory (name, description, photo_file) VALUES ($1, $2, $3) RETURNING *',
+        [name, description, photoFile]
+      );
+
+      res.status(201).set('Location', '/inventory/' + row.id).json(toItem(row, req));
+    })
+    .all(notAllowed('POST'));
+  
+    // ===== КІНЕЦЬ МАРШРУТІВ =====
 
   // Невідомий шлях -> 404
   app.use((req, res) => {
