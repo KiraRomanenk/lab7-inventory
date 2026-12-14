@@ -153,7 +153,40 @@ function createApp(photosDir) {
       }
       res.json(toItem(row, req));
     })
-    .all(notAllowed('GET'));
+    .patch(checkId, async (req, res) => {
+      const body = req.body || {};
+      const name = body.name;
+      const description = body.description;
+
+      if (name === undefined && description === undefined) {
+        return sendError(res, 400, 'Send name and/or description');
+      }
+      if (name !== undefined && (typeof name !== 'string' || name.trim() === '')) {
+        return sendError(res, 400, 'Name must be a non-empty string');
+      }
+      if (description !== undefined && typeof description !== 'string') {
+        return sendError(res, 400, 'Description must be a string');
+      }
+
+      // COALESCE: якщо передано null, лишається старе значення
+      const row = await db.oneOrNone(
+        'UPDATE inventory SET name = COALESCE($2, name), description = COALESCE($3, description) WHERE id = $1 RETURNING *',
+        [req.params.id, name === undefined ? null : name.trim(), description === undefined ? null : description]
+      );
+      if (!row) {
+        return sendError(res, 404, 'Item not found');
+      }
+      res.json(toItem(row, req));
+    })
+    .delete(checkId, async (req, res) => {
+      const row = await db.oneOrNone('DELETE FROM inventory WHERE id = $1 RETURNING *', [req.params.id]);
+      if (!row) {
+        return sendError(res, 404, 'Item not found');
+      }
+      await deleteFile(row.photo_file);
+      res.status(204).end();
+    })
+    .all(notAllowed('GET, PATCH, DELETE'));
   
     // ===== КІНЕЦЬ МАРШРУТІВ =====
 
